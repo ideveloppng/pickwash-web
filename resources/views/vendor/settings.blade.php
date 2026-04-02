@@ -1,5 +1,5 @@
 <x-vendor-layout>
-    <!-- MAIN CONTENT -->
+    <!-- MAIN CONTENT AREA -->
     <div class="p-6 lg:p-10 space-y-12 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 min-h-screen" 
          x-data="{ 
             openModal: false, 
@@ -12,19 +12,20 @@
             categoryName: '',
             rows: [{type: '', colored: '', white: ''}],
 
-            imageUrl: '{{ $vendor->image ? asset('storage/' . $vendor->image) : 'https://images.unsplash.com/photo-1545173153-5d024eeaf3e7?auto=format&fit=crop&q=80&w=800' }}',
+            imageUrl: '{{ $vendor->image ? asset('storage/' . $vendor->image) : 'https://ui-avatars.com/api/?name='.urlencode($vendor->name).'&background=1B85E7&color=fff' }}',
+            expressEnabled: {{ $vendor->offers_express ? 'true' : 'false' }},
             
+            // Function to trigger delete modal
             confirmDelete(id, name) {
                 this.categoryToDeleteId = id;
                 this.categoryToDeleteName = name;
                 this.deleteModal = true;
             },
 
-            // FUNCTION TO PRE-FILL MODAL FOR EDITING
+            // Function to pre-fill modal for editing
             editCategory(service) {
                 this.serviceId = service.id;
                 this.categoryName = service.name;
-                // Map the database items into the Alpine rows array
                 this.rows = service.items.map(i => ({
                     type: i.clothing_type, 
                     colored: i.price_colored, 
@@ -46,7 +47,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-3xl font-black tracking-tight mb-2">Store Settings</h2>
-                    <p class="text-blue-100 text-lg">Configure your Abuja shop branding and pricing</p>
+                    <p class="text-blue-100 text-lg">Manage your shop branding, logistics and verification</p>
                 </div>
                 <div class="hidden lg:block text-5xl opacity-20">
                     <ion-icon name="settings-outline"></ion-icon>
@@ -54,9 +55,64 @@
             </div>
         </div>
 
-        <!-- 1. STORE PROFILE FORM -->
+        @if(session('success'))
+            <div class="bg-green-500 text-white p-5 rounded-3xl shadow-xl font-black uppercase text-xs tracking-widest animate-bounce">
+                <ion-icon name="checkmark-circle" class="mr-2 text-xl align-middle"></ion-icon>
+                {{ session('success') }}
+            </div>
+        @endif
+
+        <!-- 1. KYC VERIFICATION STATUS -->
+        <div class="bg-white rounded-3xl p-8 shadow-xl border border-gray-100/50">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div class="flex items-center space-x-4">
+                    <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-inner
+                        @if($vendor->kyc_status == 'approved') bg-green-50 text-green-500 
+                        @elseif($vendor->kyc_status == 'rejected') bg-red-50 text-red-500
+                        @else bg-blue-50 text-blue-600 @endif">
+                        <ion-icon name="{{ $vendor->kyc_status == 'approved' ? 'shield-checkmark' : ($vendor->kyc_status == 'rejected' ? 'close-circle' : 'document-text') }}"></ion-icon>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-black text-gray-900 tracking-tight leading-none">Business Verification (KYC)</h3>
+                        <p class="text-sm font-medium text-gray-500 mt-2">Status: 
+                            <span class="font-black uppercase tracking-widest 
+                                {{ $vendor->kyc_status == 'approved' ? 'text-green-500' : ($vendor->kyc_status == 'rejected' ? 'text-red-500' : 'text-blue-600') }}">
+                                {{ $vendor->kyc_status ?? 'Not Started' }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+
+                @if($vendor->kyc_status == 'rejected')
+                <div class="bg-red-50 border border-red-100 p-4 rounded-2xl flex items-center space-x-3 max-w-sm">
+                    <ion-icon name="warning" class="text-red-500 text-2xl"></ion-icon>
+                    <p class="text-[10px] font-bold text-red-600 uppercase leading-relaxed">Verification failed. Please contact Abuja Support Hub to rectify your documents.</p>
+                </div>
+                @endif
+
+                @if($vendor->kyc_status != 'approved')
+                <form action="{{ route('vendor.kyc.upload') }}" method="POST" enctype="multipart/form-data" class="flex items-center space-x-3" x-data="{ kycName: '' }">
+                    @csrf
+                    <label class="bg-gray-50 text-gray-400 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest cursor-pointer border-2 border-dashed hover:bg-gray-100 transition-all">
+                        <span x-text="kycName || 'Choose ID (PNG/PDF)'"></span>
+                        <input type="file" name="kyc_document" class="hidden" @change="kycName = $event.target.files[0].name" required>
+                    </label>
+                    <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg active:scale-95 transition-all">Submit Docs</button>
+                </form>
+                @else
+                <div class="flex items-center space-x-2 text-green-600 font-black text-[10px] uppercase tracking-[0.2em] bg-green-50 px-6 py-3 rounded-2xl border border-green-100">
+                    <ion-icon name="ribbon" class="text-lg"></ion-icon>
+                    <span>Fully Verified Abuja Partner</span>
+                </div>
+                @endif
+            </div>
+        </div>
+
+        <!-- 2. GLOBAL STORE PROFILE & LOGISTICS FORM -->
         <form action="{{ route('vendor.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-12">
             @csrf
+
+            <!-- STORE PROFILE SECTION -->
             <div class="bg-white rounded-3xl p-8 shadow-xl shadow-gray-200/50 border border-gray-100/50">
                 <div class="flex items-center space-x-4 mb-10">
                     <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg text-white text-2xl">
@@ -64,7 +120,7 @@
                     </div>
                     <div>
                         <h3 class="text-xl font-black text-gray-900 tracking-tight">Basic Information</h3>
-                        <p class="text-gray-600 text-sm font-medium">Manage your shop's public profile</p>
+                        <p class="text-gray-600 text-sm font-medium">Manage your shop's public profile and branding</p>
                     </div>
                 </div>
 
@@ -72,65 +128,90 @@
                     <!-- Image Upload -->
                     <div class="space-y-4">
                         <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Store Banner</label>
-                        <div class="relative group h-64 w-full rounded-3xl overflow-hidden bg-gray-100 border-2 border-dashed border-gray-200 transition-all hover:border-[#1B85E7]">
+                        <div class="relative group h-64 w-full rounded-3xl overflow-hidden bg-gray-100 border-2 border-dashed border-gray-200 transition-all hover:border-blue-500">
                             <img :src="imageUrl" class="w-full h-full object-cover">
-                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center flex-col text-white cursor-pointer">
+                            <label class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white cursor-pointer transition-opacity">
                                 <ion-icon name="camera" class="text-4xl mb-2"></ion-icon>
-                                <span class="text-xs font-black uppercase">Upload Photo</span>
-                            </div>
-                            <input type="file" name="image" class="absolute inset-0 opacity-0 cursor-pointer" @change="let file = $event.target.files[0]; if (file) { imageUrl = URL.createObjectURL(file) }">
+                                <span class="text-xs font-black uppercase">Change Photo</span>
+                                <input type="file" name="image" class="hidden" @change="let file = $event.target.files[0]; if (file) { imageUrl = URL.createObjectURL(file) }">
+                            </label>
                         </div>
                     </div>
 
-                    <!-- Details Fields -->
+                    <!-- Fields -->
                     <div class="lg:col-span-2 space-y-6">
                         <div class="space-y-2">
-                            <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Store Name</label>
-                            <input type="text" name="name" value="{{ $vendor->name }}" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-bold text-lg focus:border-[#1B85E7] focus:ring-0 transition-all">
+                            <label class="text-xs font-bold text-gray-700 ml-1">Store Display Name</label>
+                            <input type="text" name="name" value="{{ old('name', $vendor->name) }}" placeholder="e.g. Regal Cleaners" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-bold text-lg focus:border-blue-500 transition-all">
                         </div>
                         <div class="space-y-2">
-                            <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Physical Address</label>
-                            <textarea name="address" rows="2" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-bold focus:border-[#1B85E7] transition-all">{{ $vendor->address }}</textarea>
+                            <label class="text-xs font-bold text-gray-700 ml-1">Physical Address</label>
+                            <textarea name="address" rows="2" placeholder="Street Address..." class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-bold focus:border-blue-500">{{ old('address', $vendor->address) }}</textarea>
                         </div>
                         <div class="grid grid-cols-2 gap-6">
                             <div class="space-y-2">
-                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Latitude</label>
-                                <input type="text" name="lat" value="{{ $vendor->lat }}" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-mono font-bold text-[#1B85E7]">
+                                <label class="text-xs font-bold text-gray-700 ml-1">Latitude</label>
+                                <input type="text" name="lat" value="{{ old('lat', $vendor->lat) }}" placeholder="9.0778" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-mono font-bold text-blue-600">
                             </div>
                             <div class="space-y-2">
-                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Longitude</label>
-                                <input type="text" name="lng" value="{{ $vendor->lng }}" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-mono font-bold text-[#1B85E7]">
+                                <label class="text-xs font-bold text-gray-700 ml-1">Longitude</label>
+                                <input type="text" name="lng" value="{{ old('lng', $vendor->lng) }}" placeholder="7.4950" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-mono font-bold text-blue-600">
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 2. DELIVERY CONFIG -->
-            <div class="bg-white rounded-3xl p-8 shadow-xl shadow-gray-200/50 border border-gray-100/50">
-                <div class="flex items-center space-x-4 mb-8">
-                    <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center shadow-lg text-white text-2xl">
-                        <ion-icon name="car"></ion-icon>
+            <!-- LOGISTICS & EXPRESS SECTION -->
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Standard Delivery -->
+                <div class="bg-white rounded-3xl p-8 shadow-xl border border-gray-100/50">
+                    <div class="flex items-center space-x-4 mb-8">
+                        <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center shadow-lg text-white text-2xl">
+                            <ion-icon name="car"></ion-icon>
+                        </div>
+                        <h3 class="text-xl font-black text-gray-900 tracking-tight">Standard Logistics</h3>
                     </div>
-                    <h3 class="text-xl font-black text-gray-900 tracking-tight">Delivery Logistics</h3>
-                </div>
-                <div class="grid md:grid-cols-2 gap-8">
-                    <div class="space-y-2">
-                        <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Base Fee (₦)</label>
-                        <input type="number" name="delivery_base_fee" value="{{ $vendor->delivery_base_fee }}" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-black text-xl">
+                    <div class="space-y-6">
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-gray-600">Base Pickup/Dropoff Fee (₦)</label>
+                            <input type="number" name="delivery_base_fee" value="{{ $vendor->delivery_base_fee }}" placeholder="500" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-black text-lg">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-gray-600">Fee Per Kilometer (₦)</label>
+                            <input type="number" name="delivery_fee_per_km" value="{{ $vendor->delivery_fee_per_km }}" placeholder="100" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-black text-lg">
+                        </div>
                     </div>
-                    <div class="space-y-2">
-                        <label class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Fee Per KM (₦)</label>
-                        <input type="number" name="delivery_fee_per_km" value="{{ $vendor->delivery_fee_per_km }}" class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl p-4 font-black text-xl">
+                </div>
+
+                <!-- Express Delivery -->
+                <div class="bg-white rounded-3xl p-8 shadow-xl border border-gray-100/50">
+                    <div class="flex items-center justify-between mb-8">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-700 rounded-2xl flex items-center justify-center shadow-lg text-white text-2xl">
+                                <ion-icon name="rocket"></ion-icon>
+                            </div>
+                            <h3 class="text-xl font-black text-gray-900 tracking-tight">Express (24h)</h3>
+                        </div>
+                        <button type="button" @click="expressEnabled = !expressEnabled" class="w-14 h-8 flex items-center rounded-full p-1 transition-all duration-300" :class="expressEnabled ? 'bg-blue-600' : 'bg-gray-200'">
+                            <div class="bg-white w-6 h-6 rounded-full shadow transform transition" :class="expressEnabled ? 'translate-x-6' : 'translate-x-0'"></div>
+                            <input type="checkbox" name="offers_express" :checked="expressEnabled" class="hidden">
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <label class="text-xs font-bold text-gray-600">Express Surcharge (₦)</label>
+                        <input type="number" name="express_fee" :disabled="!expressEnabled" value="{{ $vendor->express_fee }}" placeholder="1500" class="w-full bg-indigo-50 border-2 border-indigo-100 rounded-2xl p-4 font-black text-lg text-indigo-700 disabled:opacity-30">
+                        <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mt-2 leading-relaxed">Adds a 24h fast-track option for your customers</p>
                     </div>
                 </div>
-                <div class="mt-10 flex justify-end">
-                    <button type="submit" class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-12 py-5 rounded-[24px] font-black text-sm uppercase shadow-xl active:scale-95 transition-all">Update Store & Delivery</button>
-                </div>
+            </div>
+
+            <div class="flex justify-end pt-4">
+                <button type="submit" class="bg-blue-600 text-white px-16 py-6 rounded-[28px] font-black uppercase text-sm shadow-2xl shadow-blue-500/40 active:scale-95 transition-all">Save Profile & Delivery</button>
             </div>
         </form>
 
-        <!-- 3. SERVICE MATRIX -->
+        <!-- 3. SERVICE PRICING MATRIX -->
         <div class="bg-white rounded-3xl p-6 lg:p-10 shadow-xl shadow-gray-200/50 border border-gray-100/50">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-10 space-y-4 lg:space-y-0">
                 <div class="flex items-center space-x-4">
@@ -138,24 +219,23 @@
                         <ion-icon name="shirt"></ion-icon>
                     </div>
                     <div>
-                        <h3 class="text-xl font-black text-gray-900 tracking-tight">Service Pricing Matrix</h3>
-                        <p class="text-gray-600 text-sm font-medium">Manage categories and item-specific rates</p>
+                        <h3 class="text-xl font-black text-gray-900 tracking-tight leading-none">Pricing Matrix</h3>
+                        <p class="text-gray-600 text-sm font-medium mt-2">Manage item-specific rates for your shop</p>
                     </div>
                 </div>
-                <button @click="resetModal(); openModal = true" class="bg-gradient-to-r from-purple-500 to-purple-600 text-white px-8 py-3 rounded-2xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all">+ Add Category</button>
+                <button @click="resetModal(); openModal = true" class="bg-purple-600 text-white px-8 py-3 rounded-xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all">+ Add Category</button>
             </div>
 
             <div class="space-y-8">
                 @foreach($services as $service)
                 <div class="border border-gray-100 rounded-[40px] overflow-hidden shadow-lg bg-white group">
-                    <div class="bg-gradient-to-r from-slate-50 to-white px-8 py-6 flex justify-between items-center border-b border-gray-100">
+                    <div class="bg-gray-50/80 px-8 py-6 flex justify-between items-center border-b border-gray-100">
                         <div>
                             <h4 class="font-black text-gray-900 uppercase text-sm tracking-tight">{{ $service->name }}</h4>
-                            <p class="text-[9px] font-bold text-[#1B85E7] uppercase mt-1">{{ $service->items->count() }} Item Types Defined</p>
+                            <p class="text-[9px] font-bold text-[#1B85E7] uppercase mt-1">{{ $service->items->count() }} Variants Defined</p>
                         </div>
                         <div class="flex items-center space-x-3">
-                            <!-- EDIT BUTTON: Triggers pre-filled modal -->
-                            <button @click='editCategory(@json($service))' class="w-12 h-12 bg-blue-50 text-[#1B85E7] rounded-2xl flex items-center justify-center text-xl hover:bg-[#1B85E7] hover:text-white transition-all shadow-sm">
+                            <button @click='editCategory(@json($service))' class="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center text-xl hover:bg-blue-600 hover:text-white transition-all shadow-sm">
                                 <ion-icon name="create"></ion-icon>
                             </button>
                             <button @click="confirmDelete('{{ $service->id }}', '{{ $service->name }}')" class="w-12 h-12 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center text-xl hover:bg-red-500 hover:text-white transition-all shadow-sm">
@@ -167,16 +247,14 @@
                         <table class="w-full text-left">
                             <thead>
                                 <tr class="text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50">
-                                    <th class="pb-4 px-2">Clothing Item</th>
-                                    <th class="pb-4 px-2 text-center">Colored (₦)</th>
-                                    <th class="pb-4 px-2 text-center">White (₦)</th>
+                                    <th class="pb-4 px-2">Clothing</th><th class="pb-4 px-2 text-center">Colored (₦)</th><th class="pb-4 px-2 text-center">White (₦)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($service->items as $item)
                                 <tr class="border-b border-gray-50 last:border-0 hover:bg-slate-50 transition-colors">
                                     <td class="py-5 px-2 text-sm font-black text-gray-800">{{ $item->clothing_type }}</td>
-                                    <td class="py-5 px-2 text-center font-bold text-[#1B85E7]">₦{{ number_format($item->price_colored) }}</td>
+                                    <td class="py-5 px-2 text-center font-bold text-blue-600">₦{{ number_format($item->price_colored) }}</td>
                                     <td class="py-5 px-2 text-center font-bold text-gray-900">₦{{ number_format($item->price_white) }}</td>
                                 </tr>
                                 @endforeach
@@ -188,11 +266,12 @@
             </div>
         </div>
 
-        <!-- SHARED MODAL (CREATE & EDIT) -->
+        <!-- MODALS -->
+        <!-- CREATE/EDIT MODAL -->
         <div x-show="openModal" class="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-md" x-cloak x-transition>
             <div @click.away="resetModal()" class="bg-white w-full max-w-4xl rounded-[44px] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-                <div class="p-8 lg:p-10 border-b border-gray-50 flex justify-between items-center bg-white sticky top-0 z-10">
-                    <h3 class="text-2xl font-black text-gray-900" x-text="serviceId ? 'Edit Service Category' : 'New Service Category'"></h3>
+                <div class="p-8 lg:p-10 border-b bg-white sticky top-0 z-10 flex justify-between items-center">
+                    <h3 class="text-2xl font-black text-gray-900" x-text="serviceId ? 'Update Matrix' : 'New Category'"></h3>
                     <button @click="resetModal()" class="text-gray-400 text-3xl active:scale-90 transition-transform"><ion-icon name="close-circle"></ion-icon></button>
                 </div>
 
@@ -202,8 +281,8 @@
                         <input type="hidden" name="service_id" :value="serviceId">
                         
                         <div class="mb-10">
-                            <label class="text-[10px] font-black text-gray-400 uppercase block mb-3 ml-2 tracking-widest">Category Name (e.g. Dry Cleaning)</label>
-                            <input type="text" name="service_name" x-model="categoryName" placeholder="Enter name..." class="w-full bg-white border-2 border-gray-100 rounded-[24px] py-5 px-8 font-black text-lg focus:border-[#1B85E7] shadow-sm" required>
+                            <label class="text-[10px] font-black text-gray-400 uppercase block mb-3 ml-2 tracking-widest">Category Name</label>
+                            <input type="text" name="service_name" x-model="categoryName" placeholder="e.g. Abuja Standard Wash" class="w-full bg-white border-2 border-gray-100 rounded-[24px] py-5 px-8 font-black text-lg focus:border-blue-600 shadow-sm" required>
                         </div>
 
                         <div class="space-y-4">
@@ -215,49 +294,37 @@
                                     </div>
                                     <div>
                                         <label class="text-[9px] font-black text-gray-400 uppercase mb-2 block ml-1">Colored (₦)</label>
-                                        <input type="number" :name="'items['+index+'][colored]'" x-model="row.colored" placeholder="0" class="w-full bg-gray-50 border-none rounded-xl py-3 px-4 font-bold text-[#1B85E7]">
+                                        <input type="number" :name="'items['+index+'][colored]'" x-model="row.colored" placeholder="0" class="w-full bg-gray-50 border-none rounded-xl py-3 px-4 font-bold text-blue-600">
                                     </div>
                                     <div>
                                         <label class="text-[9px] font-black text-gray-400 uppercase mb-2 block ml-1">White (₦)</label>
                                         <input type="number" :name="'items['+index+'][white]'" x-model="row.white" placeholder="0" class="w-full bg-gray-50 border-none rounded-xl py-3 px-4 font-bold text-gray-900">
                                     </div>
-                                    
-                                    <button type="button" @click="rows.length > 1 ? rows.splice(index, 1) : ''" class="absolute -top-2 -right-2 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-all opacity-0 group-hover:opacity-100">
-                                        <ion-icon name="close"></ion-icon>
-                                    </button>
+                                    <button type="button" @click="rows.length > 1 ? rows.splice(index, 1) : ''" class="absolute -top-2 -right-2 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg transition-opacity opacity-0 group-hover:opacity-100"><ion-icon name="close"></ion-icon></button>
                                 </div>
                             </template>
                         </div>
 
-                        <button type="button" @click="rows.push({type: '', colored: '', white: ''})" class="mt-8 w-full py-5 border-2 border-dashed border-gray-200 rounded-[24px] text-[#1B85E7] text-xs font-black uppercase tracking-widest flex items-center justify-center hover:bg-blue-50 transition-all">
-                            <ion-icon name="add-circle" class="text-2xl mr-2"></ion-icon> Add Clothing Item Row
-                        </button>
+                        <button type="button" @click="rows.push({type: '', colored: '', white: ''})" class="mt-8 text-blue-600 text-xs font-black uppercase tracking-widest flex items-center"><ion-icon name="add-circle" class="text-2xl mr-2"></ion-icon> Add Row</button>
 
-                        <div class="mt-12 flex items-center space-x-6">
-                            <button type="button" @click="resetModal()" class="text-gray-400 font-black uppercase text-[10px] tracking-widest">Cancel Action</button>
-                            <button type="submit" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-6 rounded-[28px] font-black text-sm uppercase tracking-widest shadow-xl active:scale-95 transition-all">
-                                <span x-text="serviceId ? 'Update Matrix' : 'Create Matrix'"></span>
-                            </button>
+                        <div class="mt-12 flex space-x-4">
+                            <button type="button" @click="resetModal()" class="flex-1 py-4 text-gray-400 font-black uppercase text-xs">Cancel</button>
+                            <button type="submit" class="flex-[2] bg-blue-600 text-white py-6 rounded-[28px] font-black shadow-xl uppercase tracking-widest">Save Matrix</button>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
 
-        <!-- DELETE MODAL -->
+        <!-- DELETE VERIFICATION MODAL -->
         <div x-show="deleteModal" class="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-md" x-cloak x-transition>
             <div @click.away="deleteModal = false" class="bg-white w-full max-w-md rounded-[40px] p-10 shadow-2xl text-center">
-                <div class="w-20 h-20 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-red-100">
-                    <ion-icon name="alert-circle" class="text-5xl"></ion-icon>
-                </div>
-                <h3 class="text-2xl font-black text-gray-900 mb-2">Delete Category?</h3>
-                <p class="text-gray-500 font-medium mb-8 leading-relaxed">Are you sure you want to remove <span class="text-red-500 font-black" x-text="categoryToDeleteName"></span>? This cannot be undone.</p>
+                <div class="w-20 h-20 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-red-100"><ion-icon name="alert-circle" class="text-5xl"></ion-icon></div>
+                <h3 class="text-2xl font-black text-gray-900 mb-2 tracking-tight">Delete Category?</h3>
+                <p class="text-gray-500 mb-8 italic leading-relaxed">Erase <span class="text-red-500 font-black" x-text="categoryToDeleteName"></span> permanently? This will remove all variants.</p>
                 <div class="flex flex-col space-y-3">
-                    <form :action="'{{ url('vendor/service') }}/' + categoryToDeleteId" method="POST">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="w-full bg-red-600 text-white py-5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl active:scale-95 transition-all">Confirm Deletion</button>
-                    </form>
-                    <button @click="deleteModal = false" class="py-4 text-gray-400 font-black uppercase text-[10px]">Cancel</button>
+                    <form :action="'{{ url('vendor/service') }}/' + categoryToDeleteId" method="POST">@csrf @method('DELETE')<button type="submit" class="w-full bg-red-600 text-white py-5 rounded-2xl font-black shadow-xl active:scale-95 transition-all">Yes, Confirm Erase</button></form>
+                    <button @click="deleteModal = false" class="py-4 text-gray-400 font-black uppercase text-[10px]">Cancel Action</button>
                 </div>
             </div>
         </div>

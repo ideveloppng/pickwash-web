@@ -24,7 +24,7 @@ class User extends Authenticatable
         'password',
         'profile_image',
         'is_admin',
-        'status', // Added to support Admin Suspension
+        'status', 
     ];
 
     /**
@@ -57,7 +57,6 @@ class User extends Authenticatable
 
     /**
      * RELATIONSHIP: A user (Customer) has many Orders
-     * FIXED: This was missing and caused the error
      */
     public function orders(): HasMany
     {
@@ -86,5 +85,14 @@ class User extends Authenticatable
     public function notifications(): HasMany
     {
         return $this->hasMany(Notification::class)->latest();
+    }
+
+    /**
+     * RELATIONSHIP: A user has many Support Tickets
+     * FIXED: This was the missing relationship causing the error
+     */
+    public function supportMessages(): HasMany
+    {
+        return $this->hasMany(SupportMessage::class);
     }
 }

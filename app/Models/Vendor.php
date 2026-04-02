@@ -23,31 +23,29 @@ class Vendor extends Model
         'rating', 
         'status',
         'kyc_verified',
+        'kyc_document',
+        'kyc_status',
         'commission_rate',
         'delivery_base_fee', 
-        'delivery_fee_per_km'
+        'delivery_fee_per_km',
+        'offers_express', // REQUIRED
+        'express_fee'     // REQUIRED
     ];
 
-    /**
-     * Relationship: A Vendor has many Services (Categories)
-     */
+    protected $casts = [
+        'offers_express' => 'boolean',
+    ];
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
     }
 
-    /**
-     * Relationship: A Vendor has many Orders
-     * FIXED: This was missing and caused the error
-     */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
     }
 
-    /**
-     * Relationship: A Vendor belongs to a User (Owner)
-     */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
